@@ -1,0 +1,37 @@
+name: Update US Stock Scanner Data
+
+on:
+  schedule:
+    # 매주 화~토 오전 7시 00분 (KST) = 월~금 22:00 UTC (미국 정규장 마감 후)
+    - cron: '0 22 * * 1-5'
+  workflow_dispatch: # GitHub Actions 탭에서 수동 실행 가능
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install yfinance pandas numpy requests lxml html5lib
+
+      - name: Fetch stock data and compute indicators
+        run: python fetch_data.py
+
+      - name: Commit and push updated data
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data/
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update stock scanner data ($(date +'%Y-%m-%d'))" && git push)

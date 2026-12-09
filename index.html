@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>미국주식 타점 스캐너 (EMA200 · SQZMOM · Supertrend)</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --green: #089981;
+    --green-soft: #ecfdf5;
+    --red: #f23645;
+    --red-soft: #fef2f2;
+    --orange: #f59e0b;
+    --purple: #7c3aed;
+    --pink: #f472b6;
+    --grid: #f1f5f9;
+    --crosshair: #94a3b8;
+  }
+  body.dark {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-soft: #1e3a5f;
+    --green-soft: #064e3b;
+    --red-soft: #7f1d1d;
+    --grid: #273549;
+    --crosshair: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    z-index: 10;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .brand h1 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .seg-group {
+    display: flex;
+    align-items: center;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-label {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 8px;
+    font-weight: 600;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .seg-btn.active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--bg); }
+  .updated-tag {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--bg);
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  /* Main Layout */
+  .main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 330px;
+    min-width: 280px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .side-controls {
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .search-input {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .tab-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .tab-row-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .filter-btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    padding: 5px 4px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+  .filter-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .filter-btn.buy.active { background: var(--green); border-color: var(--green); }
+  .filter-btn.sell.active { background: var(--red); border-color: var(--red); }
+
+  .side-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    gap: 6px;
+  }
+  .side-meta select {
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 11px;
+  }
+
+  .stock-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+  }
+  .stock-item {
+    padding: 9px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: background 0.12s;
+  }
+  .stock-item:hover { background: var(--bg); }
+  .stock-item.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .st-left { min-width: 0; flex: 1; padding-right: 8px; }
+  .st-top { display: flex; align-items: center; gap: 6px; }
+  .st-ticker { font-weight: 800; font-size: 13px; }
+  .st-mkt {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .st-name {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .st-right { text-align: right; flex-shrink: 0; }
+  .st-price { font-weight: 700; font-size: 13px; }
+  .st-chg { font-size: 11px; font-weight: 600; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+
+  .sig-pill {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-top: 3px;
+  }
+  .sig-buy { background: var(--green-soft); color: var(--green); }
+  .sig-sell { background: var(--red-soft); color: var(--red); }
+  .sig-hold { background: var(--accent-soft); color: var(--accent); }
+
+  /* Chart Area */
+  .chart-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--panel);
+  }
+  .chart-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .ch-title-box { display: flex; flex-direction: column; gap: 2px; }
+  .ch-title { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .ch-price { font-size: 15px; font-weight: 700; }
+  .ch-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .info-pill {
+    font-size: 11px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-weight: 600;
+  }
+  .stat-box {
+    display: flex;
+    gap: 14px;
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+  .stat-item span { display: block; color: var(--muted); font-size: 10px; }
+  .stat-item strong { font-size: 13px; }
+
+  .chart-toolbar {
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .legend-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .lg { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .sq { width: 10px; height: 3px; display: inline-block; }
+
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    cursor: crosshair;
+    user-select: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .ohlc-overlay {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    pointer-events: none;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  body.dark .ohlc-overlay { background: rgba(15, 23, 42, 0.85); }
+
+  .sqz-overlay {
+    position: absolute;
+    left: 12px;
+    pointer-events: none;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .vol-overlay {
+    position: absolute;
+    left: 12px;
+    pointer-events: none;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* Trades drawer */
+  .trades-drawer {
+    border-top: 1px solid var(--border);
+    max-height: 180px;
+    overflow-y: auto;
+    display: none;
+    background: var(--panel);
+  }
+  .trades-drawer.open { display: block; }
+  .trades-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .trades-table th, .trades-table td {
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .trades-table th {
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .trades-table tr:hover { background: var(--accent-soft); cursor: pointer; }
+
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 14px;
+    gap: 8px;
+    padding: 20px;
+    text-align: center;
+  }
+
+  @media (max-width: 900px) {
+    .main { flex-direction: column; }
+    .sidebar { width: 100%; height: 38vh; border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">TV</div>
+    <div>
+      <h1>미국주식 타점 스캐너 <span class="badge">S&P 500 · Nasdaq Global Select</span></h1>
+      <div class="subtitle">일봉 EMA 200 · SQZMOM_LB(20, 2, 1.5) · Supertrend(10, 3) · ATR(14)×1.5 손절</div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="seg-group">
+      <span class="seg-label">스퀴즈 해제 최근 N봉:</span>
+      <button class="seg-btn" data-n="3">3봉</button>
+      <button class="seg-btn" data-n="4">4봉</button>
+      <button class="seg-btn active" data-n="5">5봉</button>
+    </div>
+    <span class="updated-tag" id="updatedTag">데이터 로딩 중...</span>
+    <button class="btn" id="themeBtn">🌙 다크</button>
+  </div>
+</header>
+
+<div class="main">
+  <aside class="sidebar">
+    <div class="side-controls">
+      <input type="text" id="searchInput" class="search-input" placeholder="티커 또는 종목명 검색 (예: AMZN, NVDA)..." />
+      <div class="tab-row">
+        <button class="filter-btn active" data-market="ALL">전체</button>
+        <button class="filter-btn" data-market="SP500">S&P 500</button>
+        <button class="filter-btn" data-market="NASDAQ">Nasdaq GS</button>
+      </div>
+      <div class="tab-row-4">
+        <button class="filter-btn active" data-sig="ALL">전체</button>
+        <button class="filter-btn buy" data-sig="BUY">매수타점</button>
+        <button class="filter-btn sell" data-sig="SELL">매도타점</button>
+        <button class="filter-btn" data-sig="HOLD">보유중</button>
+      </div>
+      <div class="side-meta">
+        <span id="countText">총 0개 종목</span>
+        <select id="recentSelect">
+          <option value="1">타점 기준: 최근 1거래일</option>
+          <option value="3">타점 기준: 최근 3거래일</option>
+          <option value="5" selected>타점 기준: 최근 5거래일</option>
+          <option value="10">타점 기준: 최근 10거래일</option>
+        </select>
+      </div>
+    </div>
+    <div class="stock-list" id="stockList"></div>
+  </aside>
+
+  <section class="chart-area">
+    <div class="chart-header">
+      <div class="ch-title-box">
+        <div class="ch-title">
+          <span id="chTicker">—</span>
+          <span id="chName" style="font-size:13px;font-weight:500;color:var(--muted);">종목을 선택하세요</span>
+        </div>
+        <div class="ch-price" id="chPrice">—</div>
+      </div>
+      <div class="ch-pills" id="chPills">
+        <span class="info-pill" id="pillEma">EMA200: —</span>
+        <span class="info-pill" id="pillSqz">스퀴즈: —</span>
+        <span class="info-pill" id="pillSt">Supertrend: —</span>
+      </div>
+      <div class="stat-box">
+        <div class="stat-item"><span>전략 승률</span><strong id="statWin">—</strong></div>
+        <div class="stat-item"><span>누적 수익률</span><strong id="statRet">—</strong></div>
+        <div class="stat-item"><span>거래수</span><strong id="statTrades">—</strong></div>
+      </div>
+    </div>
+
+    <div class="chart-toolbar">
+      <div class="legend-row">
+        <span><strong>일봉 (1D)</strong></span>
+        <span class="lg"><span class="sq" style="background:var(--orange)"></span>EMA 200</span>
+        <span class="lg"><span class="sq" style="background:var(--green)"></span>ST 상승</span>
+        <span class="lg"><span class="sq" style="background:var(--red)"></span>ST 하락</span>
+        <span class="lg"><span class="dot" style="background:var(--purple)"></span>스퀴즈 ON</span>
+        <span class="lg"><span class="dot" style="background:var(--pink)"></span>스퀴즈 OFF</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span>휠: 확대/축소 · 드래그: 이동</span>
+        <button class="btn" id="zoomInBtn">+</button>
+        <button class="btn" id="zoomOutBtn">-</button>
+        <button class="btn" id="resetZoomBtn">최신으로</button>
+        <button class="btn" id="tradesToggleBtn">매매내역 ▼</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="chartCanvas"></canvas>
+      <div class="ohlc-overlay" id="ohlcOverlay" style="display:none;"></div>
+      <div class="sqz-overlay" id="sqzOverlay" style="display:none;"></div>
+      <div class="vol-overlay" id="volOverlay" style="display:none;"></div>
+      <div class="empty-state" id="emptyState">
+        <div>데이터를 불러오는 중입니다...</div>
+      </div>
+    </div>
+
+    <div class="trades-drawer" id="tradesDrawer">
+      <table class="trades-table">
+        <thead>
+          <tr>
+            <th>진입일</th>
+            <th>진입가</th>
+            <th>청산일</th>
+            <th>청산가</th>
+            <th>청산사유</th>
+            <th>수익률</th>
+          </tr>
+        </thead>
+        <tbody id="tradesBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+const state = {
+  lookback: 5,
+  market: "ALL",
+  signal: "ALL",
+  recentDays: 5,
+  search: "",
+  summary: [],
+  filtered: [],
+  selectedTicker: null,
+  stockCache: {},
+  currentBars: [],
+  currentSim: null,
+  viewStart: 0,
+  viewCount: 130,
+  hoverIdx: -1,
+  isDragging: false,
+  dragStartX: 0,
+  dragStartView: 0,
+  renderLimit: 200,
+};
+
+const el = {
+  updatedTag: document.getElementById("updatedTag"),
+  stockList: document.getElementById("stockList"),
+  countText: document.getElementById("countText"),
+  searchInput: document.getElementById("searchInput"),
+  recentSelect: document.getElementById("recentSelect"),
+  chTicker: document.getElementById("chTicker"),
+  chName: document.getElementById("chName"),
+  chPrice: document.getElementById("chPrice"),
+  pillEma: document.getElementById("pillEma"),
+  pillSqz: document.getElementById("pillSqz"),
+  pillSt: document.getElementById("pillSt"),
+  statWin: document.getElementById("statWin"),
+  statRet: document.getElementById("statRet"),
+  statTrades: document.getElementById("statTrades"),
+  canvasWrap: document.getElementById("canvasWrap"),
+  canvas: document.getElementById("chartCanvas"),
+  ohlcOverlay: document.getElementById("ohlcOverlay"),
+  sqzOverlay: document.getElementById("sqzOverlay"),
+  volOverlay: document.getElementById("volOverlay"),
+  emptyState: document.getElementById("emptyState"),
+  tradesDrawer: document.getElementById("tradesDrawer"),
+  tradesBody: document.getElementById("tradesBody"),
+  tradesToggleBtn: document.getElementById("tradesToggleBtn"),
+  themeBtn: document.getElementById("themeBtn"),
+};
+
+// 1. 전략 시뮬레이션 (선택된 종목의 차트 위 Buy/Sell 마커용)
+function runChartStrategy(bars, lookback) {
+  const markers = []; // { idx, type: 'BUY'|'SELL'|'STOP', price }
+  const trades = [];
+  let inPos = false;
+  let entryIdx = -1;
+  let entryPrice = 0;
+  let stopPrice = 0;
+  let barsSinceRelease = 9999;
+  const stopSeries = new Array(bars.length).fill(null);
+
+  let wins = 0;
+  let cumRet = 1.0;
+
+  for (let i = 1; i < bars.length; i++) {
+    const b = bars[i];
+    const prev = bars[i - 1];
+
+    if (b.sf === 1 && prev.so === 1) {
+      barsSinceRelease = 0;
+    } else {
+      barsSinceRelease++;
+    }
+
+    if (b.e == null || b.sq == null || prev.sq == null || b.a == null) continue;
+
+    if (inPos) {
+      stopSeries[i] = stopPrice;
+      if (b.l <= stopPrice) {
+        const ret = (stopPrice - entryPrice) / entryPrice;
+        cumRet *= (1 + ret);
+        if (ret > 0) wins++;
+        markers.push({ idx: i, type: "STOP", price: stopPrice });
+        trades.push({
+          entryIdx, entryDate: bars[entryIdx].t, entryPrice,
+          exitIdx: i, exitDate: b.t, exitPrice: stopPrice,
+          reason: "ATR 손절", ret: ret * 100
+        });
+        inPos = false;
+        continue;
+      }
+      if (b.sd < 0) {
+        const ret = (b.c - entryPrice) / entryPrice;
+        cumRet *= (1 + ret);
+        if (ret > 0) wins++;
+        markers.push({ idx: i, type: "SELL", price: b.c });
+        trades.push({
+          entryIdx, entryDate: bars[entryIdx].t, entryPrice,
+          exitIdx: i, exitDate: b.t, exitPrice: b.c,
+          reason: "Supertrend 이탈", ret: ret * 100
+        });
+        inPos = false;
+        continue;
+      }
+    } else {
+      const trendUp = b.c > b.e;
+      const recentSqz = barsSinceRelease <= lookback;
+      const momUp = b.sq > 0 && b.sq > prev.sq;
+
+      if (trendUp && recentSqz && momUp) {
+        inPos = true;
+        entryIdx = i;
+        entryPrice = b.c;
+        stopPrice = b.c - b.a * 1.5;
+        stopSeries[i] = stopPrice;
+        markers.push({ idx: i, type: "BUY", price: b.c });
+      }
+    }
+  }
+
+  if (inPos) {
+    const last = bars[bars.length - 1];
+    trades.push({
+      entryIdx, entryDate: bars[entryIdx].t, entryPrice,
+      exitIdx: bars.length - 1, exitDate: "보유중", exitPrice: last.c,
+      reason: "진행중", ret: ((last.c - entryPrice) / entryPrice) * 100
+    });
+  }
+
+  const closedCount = trades.filter(t => t.reason !== "진행중").length;
+  return {
+    markers,
+    trades: trades.reverse(),
+    stopSeries,
+    winRate: closedCount > 0 ? ((wins / closedCount) * 100).toFixed(1) : "—",
+    cumRet: closedCount > 0 ? ((cumRet - 1) * 100).toFixed(1) : "—",
+    closedCount,
+  };
+}
+
+// 2. summary.json 로드
+async function loadSummary() {
+  try {
+    const res = await fetch(`./data/summary.json?ts=${Date.now()}`);
+    if (!res.ok) throw new Error("summary.json을 찾을 수 없습니다.");
+    const data = await res.json();
+    state.summary = data.stocks || [];
+    el.updatedTag.textContent = `갱신: ${data.updated_at} (${data.total_count}종목)`;
+    applyFilters();
+
+    // 기본 종목 선택 (매수타점 최상단 또는 AMZN)
+    const defaultStock = state.filtered.find(s => s.t === "AMZN") || state.filtered[0] || state.summary[0];
+    if (defaultStock) {
+      selectStock(defaultStock.t);
+    }
+  } catch (err) {
+    el.updatedTag.textContent = "데이터 없음";
+    el.emptyState.innerHTML = `
+      <div style="font-weight:700;font-size:15px;">아직 수집된 데이터(data/summary.json)가 없습니다.</div>
+      <div>GitHub 저장소의 <strong>Actions</strong> 탭에서 <strong>Update US Stock Scanner Data → Run workflow</strong>를 1회 실행해 주세요.</div>
+    `;
+  }
+}
+
+// 3. 필터링 및 좌측 리스트 렌더링
+function applyFilters() {
+  const nKey = String(state.lookback);
+  const q = state.search.trim().toLowerCase();
+  const recent = state.recentDays;
+
+  state.filtered = state.summary.filter(item => {
+    if (state.market === "SP500" && !item.sp) return false;
+    if (state.market === "NASDAQ" && !item.nq) return false;
+
+    const sig = item.s && item.s[nKey];
+    if (!sig) return false;
+
+    if (state.signal === "BUY" && sig.buy_ago >= recent) return false;
+    if (state.signal === "SELL" && sig.sell_ago >= recent) return false;
+    if (state.signal === "HOLD" && !sig.in_pos) return false;
+
+    if (q && !item.t.toLowerCase().includes(q) && !item.n.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  // 정렬: 최근 매수타점 우선 -> 최근 매도타점 -> 보유중 -> 티커순
+  state.filtered.sort((a, b) => {
+    const sa = a.s[nKey], sb = b.s[nKey];
+    const aBuy = sa.buy_ago < recent ? 0 : 1;
+    const bBuy = sb.buy_ago < recent ? 0 : 1;
+    if (aBuy !== bBuy) return aBuy - bBuy;
+    if (aBuy === 0 && sa.buy_ago !== sb.buy_ago) return sa.buy_ago - sb.buy_ago;
+    return a.t.localeCompare(b.t);
+  });
+
+  el.countText.textContent = `총 ${state.filtered.length}개 종목`;
+  renderStockList();
+}
+
+function renderStockList() {
+  const nKey = String(state.lookback);
+  const recent = state.recentDays;
+  const list = state.filtered.slice(0, state.renderLimit);
+
+  if (!list.length) {
+    el.stockList.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">조건에 맞는 종목이 없습니다.</div>`;
+    return;
+  }
+
+  el.stockList.innerHTML = list.map(item => {
+    const sig = item.s[nKey];
+    let pill = "";
+    if (sig.buy_ago < recent) {
+      pill = `<span class="sig-pill sig-buy">매수타점 (${sig.buy_ago === 0 ? "오늘" : sig.buy_ago + "일전"})</span>`;
+    } else if (sig.sell_ago < recent) {
+      pill = `<span class="sig-pill sig-sell">${sig.sell_type === "STOP" ? "손절" : "매도"} (${sig.sell_ago === 0 ? "오늘" : sig.sell_ago + "일전"})</span>`;
+    } else if (sig.in_pos) {
+      pill = `<span class="sig-pill sig-hold">보유중</span>`;
+    }
+
+    const mkt = item.sp && item.nq ? "S&P·NQ" : item.sp ? "S&P 500" : "NQ GS";
+    const chCls = item.ch >= 0 ? "up" : "down";
+    const chSign = item.ch >= 0 ? "+" : "";
+    const activeCls = item.t === state.selectedTicker ? "active" : "";
+
+    return `
+      <div class="stock-item ${activeCls}" data-ticker="${item.t}">
+        <div class="st-left">
+          <div class="st-top">
+            <span class="st-ticker">${item.t}</span>
+            <span class="st-mkt">${mkt}</span>
+          </div>
+          <div class="st-name">${item.n}</div>
+          ${pill}
+        </div>
+        <div class="st-right">
+          <div class="st-price">$${item.p.toFixed(2)}</div>
+          <div class="st-chg ${chCls}">${chSign}${item.ch.toFixed(2)}%</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  if (state.filtered.length > state.renderLimit) {
+    const more = document.createElement("button");
+    more.className = "btn";
+    more.style.width = "100%";
+    more.style.marginTop = "6px";
+    more.textContent = `더 보기 (${state.renderLimit} / ${state.filtered.length})`;
+    more.onclick = () => { state.renderLimit += 200; renderStockList(); };
+    el.stockList.appendChild(more);
+  }
+}
+
+// 4. 개별 종목 JSON 로드
+async function selectStock(ticker) {
+  state.selectedTicker = ticker;
+  renderStockList();
+  el.emptyState.style.display = "flex";
+  el.emptyState.innerHTML = `<div>${ticker} 일봉 데이터 불러오는 중...</div>`;
+
+  try {
+    let stock = state.stockCache[ticker];
+    if (!stock) {
+      const res = await fetch(`./data/stocks/${ticker}.json?ts=${Date.now()}`);
+      if (!res.ok) throw new Error("종목 파일 로드 실패");
+      stock = await res.json();
+      state.stockCache[ticker] = stock;
+    }
+
+    state.currentBars = stock.bars || [];
+    state.currentSim = runChartStrategy(state.currentBars, state.lookback);
+    state.viewCount = Math.min(130, state.currentBars.length);
+    state.viewStart = Math.max(0, state.currentBars.length - state.viewCount);
+    state.hoverIdx = -1;
+
+    updateHeaderInfo(stock);
+    renderTradesTable();
+    el.emptyState.style.display = "none";
+    el.ohlcOverlay.style.display = "flex";
+    el.sqzOverlay.style.display = "block";
+    el.volOverlay.style.display = "block";
+    drawChart();
+  } catch (err) {
+    el.emptyState.innerHTML = `<div>${ticker} 데이터를 불러오지 못했습니다.</div>`;
+  }
+}
+
+function updateHeaderInfo(stock) {
+  const bars = state.currentBars;
+  const last = bars[bars.length - 1];
+  const prev = bars[bars.length - 2] || last;
+  const diff = last.c - prev.c;
+  const pct = prev.c ? (diff / prev.c) * 100 : 0;
+
+  el.chTicker.textContent = stock.ticker;
+  el.chName.textContent = stock.name;
+  el.chPrice.innerHTML = `$${last.c.toFixed(2)} <span class="${diff >= 0 ? "up" : "down"}" style="font-size:12px;">${diff >= 0 ? "+" : ""}${diff.toFixed(2)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)</span>`;
+
+  const aboveEma = last.e != null && last.c > last.e;
+  el.pillEma.innerHTML = `EMA200: <span class="${aboveEma ? "up" : "down"}">${last.e ? last.e.toFixed(2) : "—"} (${aboveEma ? "상승추세" : "하락추세"})</span>`;
+  el.pillSqz.innerHTML = `스퀴즈: <span style="color:${last.so ? "var(--purple)" : "var(--green)"}">${last.so ? "응축(ON)" : "해제(OFF)"} / ${last.sq != null ? last.sq.toFixed(2) : "—"}</span>`;
+  el.pillSt.innerHTML = `Supertrend: <span class="${last.sd > 0 ? "up" : "down"}">${last.sd > 0 ? "상승" : "하락"} (${last.st ? last.st.toFixed(2) : "—"})</span>`;
+
+  const sim = state.currentSim;
+  el.statWin.textContent = sim.winRate === "—" ? "—" : `${sim.winRate}%`;
+  el.statRet.textContent = sim.cumRet === "—" ? "—" : `${Number(sim.cumRet) >= 0 ? "+" : ""}${sim.cumRet}%`;
+  el.statRet.className = Number(sim.cumRet) >= 0 ? "up" : "down";
+  el.statTrades.textContent = `${sim.closedCount}회`;
+}
+
+function renderTradesTable() {
+  const trades = state.currentSim ? state.currentSim.trades : [];
+  if (!trades.length) {
+    el.tradesBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);">최근 1년간 전략 매매 내역이 없습니다.</td></tr>`;
+    return;
+  }
+  el.tradesBody.innerHTML = trades.map(tr => `
+    <tr data-idx="${tr.entryIdx}">
+      <td>${tr.entryDate}</td>
+      <td>$${tr.entryPrice.toFixed(2)}</td>
+      <td>${tr.exitDate}</td>
+      <td>$${tr.exitPrice.toFixed(2)}</td>
+      <td>${tr.reason}</td>
+      <td class="${tr.ret >= 0 ? "up" : "down"}" style="font-weight:700;">${tr.ret >= 0 ? "+" : ""}${tr.ret.toFixed(2)}%</td>
+    </tr>
+  `).join("");
+}
+
+// 5. 3단 동기화 차트 렌더링 (캔들+EMA200+Supertrend / SQZMOM_LB / 거래량)
+function drawChart() {
+  const bars = state.currentBars;
+  if (!bars.length) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = el.canvasWrap.getBoundingClientRect();
+  const W = rect.width;
+  const H = rect.height;
+  if (W <= 0 || H <= 0) return;
+
+  el.canvas.width = W * dpr;
+  el.canvas.height = H * dpr;
+  const ctx = el.canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+
+  const isDark = document.body.classList.contains("dark");
+  const cs = getComputedStyle(document.body);
+  const bg = cs.getPropertyValue("--panel").trim();
+  const gridCol = cs.getPropertyValue("--grid").trim();
+  const borderCol = cs.getPropertyValue("--border").trim();
+  const textCol = cs.getPropertyValue("--muted").trim();
+  const green = "#089981";
+  const red = "#f23645";
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const padRight = 64;
+  const padBottom = 24;
+  const plotW = W - padRight;
+
+  // 3단 영역 분할
+  const topH = Math.floor((H - padBottom) * 0.58);
+  const midY = topH;
+  const midH = Math.floor((H - padBottom) * 0.24);
+  const botY = midY + midH;
+  const botH = (H - padBottom) - botY;
+
+  el.sqzOverlay.style.top = `${midY + 6}px`;
+  el.volOverlay.style.top = `${botY + 6}px`;
+
+  const start = Math.max(0, Math.min(state.viewStart, bars.length - 10));
+  const end = Math.min(bars.length, start + state.viewCount);
+  const visCount = Math.max(1, end - start);
+  const stepX = plotW / visCount;
+  const candleW = Math.max(2, Math.min(14, stepX * 0.68));
+  const xOf = (idx) => (idx - start + 0.5) * stepX;
+
+  // 가격 범위 계산
+  let pMin = Infinity, pMax = -Infinity;
+  let sqMax = 0.001;
+  let vMax = 1;
+  for (let i = start; i < end; i++) {
+    const b = bars[i];
+    if (b.l < pMin) pMin = b.l;
+    if (b.h > pMax) pMax = b.h;
+    if (b.e != null) { pMin = Math.min(pMin, b.e); pMax = Math.max(pMax, b.e); }
+    if (b.st != null) { pMin = Math.min(pMin, b.st); pMax = Math.max(pMax, b.st); }
+    if (b.sq != null) sqMax = Math.max(sqMax, Math.abs(b.sq));
+    if (b.v > vMax) vMax = b.v;
+  }
+  const pPad = (pMax - pMin) * 0.08 || 1;
+  pMin -= pPad;
+  pMax += pPad;
+  const yPrice = (p) => 28 + ((pMax - p) / (pMax - pMin)) * (topH - 40);
+  const ySqz = (v) => midY + midH / 2 - (v / (sqMax * 1.15)) * (midH * 0.42);
+  const yVol = (v) => botY + botH - 6 - (v / (vMax * 1.15)) * (botH - 24);
+
+  // 패널 구분선
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, midY); ctx.lineTo(W, midY);
+  ctx.moveTo(0, botY); ctx.lineTo(W, botY);
+  ctx.moveTo(plotW, 0); ctx.lineTo(plotW, H - padBottom);
+  ctx.stroke();
+
+  // 수평 그리드 및 Y축 가격 눈금
+  ctx.font = "11px sans-serif";
+  ctx.fillStyle = textCol;
+  ctx.textAlign = "left";
+  const priceTicks = 6;
+  for (let k = 0; k <= priceTicks; k++) {
+    const val = pMin + ((pMax - pMin) * k) / priceTicks;
+    const y = yPrice(val);
+    ctx.strokeStyle = gridCol;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
+    ctx.fillText(val.toFixed(2), plotW + 6, y + 4);
+  }
+
+  // X축 날짜 눈금
+  const dateStep = Math.max(1, Math.floor(visCount / 8));
+  ctx.textAlign = "center";
+  for (let i = start; i < end; i += dateStep) {
+    const x = xOf(i);
+    ctx.strokeStyle = gridCol;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H - padBottom); ctx.stroke();
+    ctx.fillStyle = textCol;
+    ctx.fillText(bars[i].t.slice(2), x, H - 7);
+  }
+
+  // 1) Supertrend 반투명 음영 (트레이딩뷰 스타일)
+  for (let i = Math.max(start, 1); i < end; i++) {
+    const b = bars[i], prev = bars[i - 1];
+    if (b.st == null || prev.st == null || b.sd !== prev.sd) continue;
+    const x1 = xOf(i - 1), x2 = xOf(i);
+    const body1 = yPrice((prev.o + prev.c) / 2);
+    const body2 = yPrice((b.o + b.c) / 2);
+    const st1 = yPrice(prev.st);
+    const st2 = yPrice(b.st);
+    ctx.fillStyle = b.sd > 0 ? "rgba(8, 153, 129, 0.10)" : "rgba(242, 54, 69, 0.10)";
+    ctx.beginPath();
+    ctx.moveTo(x1, body1);
+    ctx.lineTo(x2, body2);
+    ctx.lineTo(x2, st2);
+    ctx.lineTo(x1, st1);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2) Supertrend 선
+  ctx.lineWidth = 1.6;
+  for (let i = Math.max(start, 1); i < end; i++) {
+    const b = bars[i], prev = bars[i - 1];
+    if (b.st == null || prev.st == null || b.sd !== prev.sd) continue;
+    ctx.strokeStyle = b.sd > 0 ? green : red;
+    ctx.beginPath();
+    ctx.moveTo(xOf(i - 1), yPrice(prev.st));
+    ctx.lineTo(xOf(i), yPrice(b.st));
+    ctx.stroke();
+  }
+
+  // 3) EMA 200 선
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  let startedEma = false;
+  for (let i = start; i < end; i++) {
+    if (bars[i].e == null) continue;
+    const x = xOf(i), y = yPrice(bars[i].e);
+    if (!startedEma) { ctx.moveTo(x, y); startedEma = true; }
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // 4) ATR 손절 점선
+  if (state.currentSim) {
+    const ss = state.currentSim.stopSeries;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "#f97316";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    let inSeg = false;
+    for (let i = start; i < end; i++) {
+      if (ss[i] != null) {
+        const x = xOf(i), y = yPrice(ss[i]);
+        if (!inSeg) { ctx.moveTo(x, y); inSeg = true; }
+        else ctx.lineTo(x, y);
+      } else {
+        inSeg = false;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5) 캔들스틱
+  for (let i = start; i < end; i++) {
+    const b = bars[i];
+    const x = xOf(i);
+    const isUp = b.c >= b.o;
+    const col = isUp ? green : red;
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(x, yPrice(b.h));
+    ctx.lineTo(x, yPrice(b.l));
+    ctx.stroke();
+
+    const yO = yPrice(b.o), yC = yPrice(b.c);
+    const bodyTop = Math.min(yO, yC);
+    const bodyH = Math.max(1.2, Math.abs(yC - yO));
+    ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
+  }
+
+  // 6) Buy / Sell / Stop 말풍선 라벨
+  if (state.currentSim) {
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    for (const m of state.currentSim.markers) {
+      if (m.idx < start || m.idx >= end) continue;
+      const b = bars[m.idx];
+      const x = xOf(m.idx);
+      const isBuy = m.type === "BUY";
+      const label = isBuy ? "Buy" : m.type === "STOP" ? "Stop" : "Sell";
+      const pillBg = isBuy ? "#16a34a" : m.type === "STOP" ? "#ea580c" : "#ef4444";
+      const y = isBuy ? Math.min(topH - 12, yPrice(b.l) + 18) : Math.max(36, yPrice(b.h) - 18);
+
+      const tw = ctx.measureText(label).width + 10;
+      ctx.fillStyle = pillBg;
+      ctx.beginPath();
+      ctx.roundRect(x - tw / 2, y - 9, tw, 17, 4);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(label, x, y + 3);
+    }
+  }
+
+  // 7) 중단 패널: SQZMOM_LB 히스토그램 + 0선 스퀴즈 점선
+  const zeroY = ySqz(0);
+  ctx.strokeStyle = borderCol;
+  ctx.beginPath(); ctx.moveTo(0, zeroY); ctx.lineTo(plotW, zeroY); ctx.stroke();
+
+  for (let i = start; i < end; i++) {
+    const b = bars[i];
+    const prev = i > 0 ? bars[i - 1] : b;
+    const x = xOf(i);
+    if (b.sq != null) {
+      let col = "#00e676";
+      if (b.sq >= 0) {
+        col = (prev.sq != null && b.sq >= prev.sq) ? "#00e676" : "#15803d";
+      } else {
+        col = (prev.sq != null && b.sq < prev.sq) ? "#ff1744" : "#881337";
+      }
+      const yVal = ySqz(b.sq);
+      ctx.fillStyle = col;
+      ctx.fillRect(x - candleW / 2, Math.min(zeroY, yVal), candleW, Math.max(1, Math.abs(yVal - zeroY)));
+    }
+    // 0선 스퀴즈 점 (ON: 보라, OFF: 분홍)
+    ctx.fillStyle = b.so ? "#7c3aed" : "#f472b6";
+    ctx.beginPath();
+    ctx.arc(x, zeroY, Math.max(1.8, Math.min(3, stepX * 0.25)), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = textCol;
+  ctx.textAlign = "left";
+  ctx.fillText("0.00", plotW + 6, zeroY + 4);
+
+  // 8) 하단 패널: 거래량 + 20일 거래량 이동평균
+  for (let i = start; i < end; i++) {
+    const b = bars[i];
+    const x = xOf(i);
+    const yV = yVol(b.v);
+    ctx.fillStyle = b.c >= b.o ? "rgba(8, 153, 129, 0.55)" : "rgba(242, 54, 69, 0.55)";
+    ctx.fillRect(x - candleW / 2, yV, candleW, (botY + botH - 6) - yV);
+  }
+  // 20일 거래량 이평선
+  ctx.strokeStyle = "#3b82f6";
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  let vMaStarted = false;
+  for (let i = start; i < end; i++) {
+    if (i < 19) continue;
+    let sum = 0;
+    for (let k = i - 19; k <= i; k++) sum += bars[k].v;
+    const avg = sum / 20;
+    const x = xOf(i), y = yVol(avg);
+    if (!vMaStarted) { ctx.moveTo(x, y); vMaStarted = true; }
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // 9) 십자선 및 수치 오버레이
+  const hIdx = (state.hoverIdx >= start && state.hoverIdx < end) ? state.hoverIdx : end - 1;
+  const hb = bars[hIdx];
+  if (state.hoverIdx >= start && state.hoverIdx < end) {
+    const hx = xOf(hIdx);
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = cs.getPropertyValue("--crosshair").trim();
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx, H - padBottom); ctx.stroke();
+    ctx.restore();
+  }
+
+  el.ohlcOverlay.innerHTML = `
+    <span>${hb.t}</span>
+    <span>시 <strong>${hb.o.toFixed(2)}</strong></span>
+    <span>고 <strong>${hb.h.toFixed(2)}</strong></span>
+    <span>저 <strong>${hb.l.toFixed(2)}</strong></span>
+    <span class="${hb.c >= hb.o ? "up" : "down"}">종 <strong>${hb.c.toFixed(2)}</strong></span>
+    <span style="color:#f59e0b">EMA200 <strong>${hb.e ? hb.e.toFixed(2) : "—"}</strong></span>
+    <span class="${hb.sd > 0 ? "up" : "down"}">ST <strong>${hb.st ? hb.st.toFixed(2) : "—"}</strong></span>
+  `;
+  el.sqzOverlay.innerHTML = `SQZMOM_LB 20 2 20 1.5 &nbsp;<span style="color:${hb.sq >= 0 ? green : red}">${hb.sq != null ? hb.sq.toFixed(2) : "—"}</span> &nbsp;<span style="color:${hb.so ? "#7c3aed" : "#f472b6"}">${hb.so ? "● 스퀴즈 ON" : "● 스퀴즈 OFF"}</span>`;
+  el.volOverlay.innerHTML = `거래량 <strong>${hb.v.toLocaleString()}</strong>`;
+}
+
+// 6. 이벤트 바인딩
+document.querySelectorAll(".seg-btn[data-n]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".seg-btn[data-n]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.lookback = Number(btn.dataset.n);
+    applyFilters();
+    if (state.currentBars.length && state.selectedTicker) {
+      state.currentSim = runChartStrategy(state.currentBars, state.lookback);
+      updateHeaderInfo(state.stockCache[state.selectedTicker]);
+      renderTradesTable();
+      drawChart();
+    }
+  });
+});
+
+document.querySelectorAll(".filter-btn[data-market]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn[data-market]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.market = btn.dataset.market;
+    state.renderLimit = 200;
+    applyFilters();
+  });
+});
+
+document.querySelectorAll(".filter-btn[data-sig]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn[data-sig]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.signal = btn.dataset.sig;
+    state.renderLimit = 200;
+    applyFilters();
+  });
+});
+
+el.searchInput.addEventListener("input", (e) => {
+  state.search = e.target.value;
+  state.renderLimit = 200;
+  applyFilters();
+});
+
+el.recentSelect.addEventListener("change", (e) => {
+  state.recentDays = Number(e.target.value);
+  applyFilters();
+});
+
+el.stockList.addEventListener("click", (e) => {
+  const item = e.target.closest(".stock-item");
+  if (item) selectStock(item.dataset.ticker);
+});
+
+el.tradesBody.addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  const idx = Number(tr.dataset.idx);
+  state.viewStart = Math.max(0, Math.min(state.currentBars.length - state.viewCount, idx - Math.floor(state.viewCount / 2)));
+  drawChart();
+});
+
+el.tradesToggleBtn.addEventListener("click", () => {
+  const open = el.tradesDrawer.classList.toggle("open");
+  el.tradesToggleBtn.textContent = open ? "매매내역 ▲" : "매매내역 ▼";
+  setTimeout(drawChart, 50);
+});
+
+el.themeBtn.addEventListener("click", () => {
+  const dark = document.body.classList.toggle("dark");
+  el.themeBtn.textContent = dark ? "☀️ 라이트" : "🌙 다크";
+  drawChart();
+});
+
+document.getElementById("zoomInBtn").onclick = () => {
+  state.viewCount = Math.max(30, Math.floor(state.viewCount * 0.75));
+  state.viewStart = Math.max(0, Math.min(state.viewStart, state.currentBars.length - state.viewCount));
+  drawChart();
+};
+document.getElementById("zoomOutBtn").onclick = () => {
+  state.viewCount = Math.min(state.currentBars.length, Math.floor(state.viewCount * 1.3));
+  state.viewStart = Math.max(0, Math.min(state.viewStart, state.currentBars.length - state.viewCount));
+  drawChart();
+};
+document.getElementById("resetZoomBtn").onclick = () => {
+  state.viewCount = Math.min(130, state.currentBars.length);
+  state.viewStart = Math.max(0, state.currentBars.length - state.viewCount);
+  drawChart();
+};
+
+el.canvasWrap.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  if (!state.currentBars.length) return;
+  const factor = e.deltaY > 0 ? 1.15 : 0.85;
+  const oldEnd = state.viewStart + state.viewCount;
+  state.viewCount = Math.max(25, Math.min(state.currentBars.length, Math.round(state.viewCount * factor)));
+  state.viewStart = Math.max(0, Math.min(state.currentBars.length - state.viewCount, oldEnd - state.viewCount));
+  drawChart();
+}, { passive: false });
+
+el.canvasWrap.addEventListener("mousedown", (e) => {
+  state.isDragging = true;
+  state.dragStartX = e.clientX;
+  state.dragStartView = state.viewStart;
+});
+window.addEventListener("mouseup", () => { state.isDragging = false; });
+el.canvasWrap.addEventListener("mousemove", (e) => {
+  if (!state.currentBars.length) return;
+  const rect = el.canvasWrap.getBoundingClientRect();
+  const plotW = rect.width - 64;
+  const x = e.clientX - rect.left;
+
+  if (state.isDragging) {
+    const dx = e.clientX - state.dragStartX;
+    const shift = Math.round((dx / plotW) * state.viewCount);
+    state.viewStart = Math.max(0, Math.min(state.currentBars.length - state.viewCount, state.dragStartView - shift));
+    drawChart();
+    return;
+  }
+
+  if (x >= 0 && x <= plotW) {
+    const idx = state.viewStart + Math.floor((x / plotW) * state.viewCount);
+    state.hoverIdx = Math.max(0, Math.min(state.currentBars.length - 1, idx));
+    drawChart();
+  }
+});
+el.canvasWrap.addEventListener("mouseleave", () => {
+  state.hoverIdx = -1;
+  drawChart();
+});
+
+window.addEventListener("resize", drawChart);
+
+loadSummary();
+</script>
+</body>
+</html>

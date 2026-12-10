@@ -3,7 +3,7 @@ name: Update US Stock Scanner Data
 on:
   schedule:
     # 매주 화~토 오전 7시 00분 (KST) = 월~금 22:00 UTC (미국 정규장 마감 후)
-    - cron: '0 22 * * 1-5'
+    - cron: '27 22 * * 1-5'
   workflow_dispatch: # GitHub Actions 탭에서 수동 실행 가능
 
 permissions:
